@@ -114,6 +114,14 @@ class StoreTest(unittest.TestCase):
         hits = self.s.search("posts views shop", include_past=True)
         self.assertEqual([h["id"] for h in hits], [new, old])
 
+    def test_deleting_a_replacement_brings_the_old_one_back(self):
+        old = self.save("Posts get the most views for the shop")
+        new = self.save("Reels beat posts", replaces=old)
+        self.s.delete(new)
+        m = self.s.get(old)
+        self.assertEqual((m["replaced_by"], m["true_until"], m["links"]), (None, None, []))
+        self.assertEqual([h["id"] for h in self.s.search("posts views shop")], [old])
+
     def test_edit_keeps_the_earlier_version(self):
         m = self.save("Launch is in March")
         self.s.edit(m, text="Launch is in April")

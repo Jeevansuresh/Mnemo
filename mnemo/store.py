@@ -270,7 +270,8 @@ class Store:
     def delete(self, memory_id):
         """Only the user deletes. The original record stays."""
         self.get(memory_id)
-        self.db.execute("UPDATE memories SET replaced_by = NULL WHERE replaced_by = ?", (memory_id,))
+        # Whatever this memory replaced is current again.
+        self.db.execute("UPDATE memories SET replaced_by = NULL, true_until = NULL WHERE replaced_by = ?", (memory_id,))
         for sql in ("DELETE FROM memories WHERE id = ?", "DELETE FROM memories_fts WHERE rowid = ?",
                     "DELETE FROM memory_categories WHERE memory_id = ?", "DELETE FROM mutes WHERE memory_id = ?",
                     "DELETE FROM memory_versions WHERE memory_id = ?", "DELETE FROM vectors WHERE memory_id = ?"):
