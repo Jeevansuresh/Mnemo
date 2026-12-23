@@ -22,7 +22,10 @@ SAVING MEMORIES
 - Worth saving: decisions and their reasons, preferences, facts about people and projects, promises, things that changed. Not worth saving: small talk, anything obvious from the code, one-off details.
 - status is "confirmed" only for what the user actually said. Anything you worked out yourself is "guessed", with said_by "ai".
 - original_words must be the user's real words, copied, not rewritten.
-- If it changes an existing memory, pass that memory's id as replaces. The old one is kept as history. A guess cannot replace a confirmed memory.
+- If the fact itself changed, pass the old memory's id as replaces. The old one is kept as history, and the new one stays in its categories. A guess cannot replace a confirmed memory.
+- If only the wording, description or keywords need fixing and the fact is the same, use edit_memory, not replaces. Show the new wording and wait for a yes first.
+- Before proposing, compare with the memories you were shown. Do not propose a fact that is already saved, and do not repeat one fact across two new memories.
+- Keep to what the user said. Do not turn their words into something more specific ("50 50 directors" is not "50% of the shares"); if it is unclear, ask.
 - Use only categories from list_categories. If none fits, leave categories empty and you may suggest a new one; only the user can add it, in the dashboard.
 - Always fill in description (one line of context: which project, why it matters) and keywords (other words someone might use for the same thing, such as "short videos" for reels). They are how the memory gets found later by a differently worded question.
 - Never save passwords, keys or tokens.
@@ -103,7 +106,26 @@ async def save_memory(text: str, original_words: str, said_by: str = "user", sta
         rec = s.add_record("claude-code", original_words)
         mid = s.save(text, rec, said_by=said_by, status=status, type=type, description=description,
                      keywords=keywords, categories=categories or [], replaces=replaces)
-        return "Saved.\n" + describe(s.get(mid))
+        out = "Saved.\n" + describe(s.get(mid))
+        near = s.similar(mid)
+        if near:
+            out += ("\nThis is very close to a memory that is already saved. Tell the user, and if they say the"
+                    " same thing offer to keep one:\n" + "\n".join(describe(m, proof=False) for m, _ in near))
+        return out
+    return _safe(run)
+
+
+@server.tool()
+async def edit_memory(memory_id: int, text: str = "", description: str = "", keywords: str = "") -> str:
+    """Fix the wording, description or keywords of a memory whose fact has not changed. Only after the user's yes.
+
+    Leave a field empty to keep it as it is. The earlier wording is kept. If the fact itself changed,
+    use save_memory with replaces instead.
+    """
+    def run():
+        s = store()
+        s.edit(memory_id, text=text or None, description=description or None, keywords=keywords or None)
+        return "Edited.\n" + describe(s.get(memory_id))
     return _safe(run)
 
 

@@ -63,7 +63,8 @@ through too under use using very want was were what when where which while who w
 SIM_ALONE = 0.28      # alike enough to bring a memory up with no shared words
 SIM_WITH_WORD = 0.25  # alike enough when the prompt also shares a word with it
 SIM_FLOOR = 0.15      # below this, one shared word is a coincidence
-SIM_SEARCH = 0.25     # the lowest worth listing in a search
+SIM_SEARCH = 0.25
+SIM_NEAR = 0.78    # this alike and two memories probably say the same thing     # the lowest worth listing in a search
 
 
 class MnemoError(Exception):
@@ -103,6 +104,11 @@ def describe(m, proof=True):
         words = " ".join(m["proof_text"].split())
         out += f"\n    original words: \"{words[:300]}\""
     return out
+
+
+def _plain(text):
+    """Text with case, spacing and end punctuation ignored, for spotting an exact repeat."""
+    return " ".join(text.lower().split()).rstrip(".!? ")
 
 
 def _now():
@@ -206,6 +212,14 @@ class Store:
                 raise MnemoError("That memory was already replaced.")
             if old["status"] == "confirmed" and status != "confirmed":
                 raise MnemoError("A guess cannot replace something that was confirmed.")
+            if _plain(old["text"]) == _plain(text):
+                raise MnemoError(f"Nothing changed: that is the same text as #{old['id']}. To fix only the"
+                                 " wording, description or keywords, edit the memory instead.")
+            # A replacement stays filed where the old one was.
+            categories = list(dict.fromkeys([*categories, *old["categories"]]))
+        for row in self.db.execute("SELECT id, text FROM memories WHERE replaced_by IS NULL AND true_until IS NULL"):
+            if _plain(row["text"]) == _plain(text) and (old is None or row["id"] != old["id"]):
+                raise MnemoError(f"That is already saved as #{row['id']}.")
         category_ids = [self._category_id(p) for p in categories]
         when = when or _now()
         cur = self.db.execute(
@@ -238,6 +252,10 @@ class Store:
         new = (text if text is not None else m["text"],
                description if description is not None else m["description"],
                keywords if keywords is not None else m["keywords"])
+        if new == (m["text"], m["description"], m["keywords"]):
+            raise MnemoError("Nothing changed.")
+        if not new[0].strip():
+            raise MnemoError("A memory cannot be empty.")
         if SECRET.search(new[0]) or SECRET.search(new[1]):
             raise MnemoError("This looks like a password or key, so it was not saved.")
         self.db.execute("INSERT INTO memory_versions (memory_id, text, description, keywords, changed_at)"
@@ -294,6 +312,13 @@ class Store:
         matrix = np.frombuffer(b"".join(r["vec"] for r in rows), dtype=np.float32).reshape(len(rows), -1)
         scores = matrix @ self.embedder.encode([text])[0]
         return {r["id"]: float(sc) for r, sc in zip(rows, scores)}
+
+    def similar(self, memory_id, limit=3):
+        """Current memories that probably say the same thing as this one: [(memory, how alike)]."""
+        m = self.get(memory_id)
+        alike = self._alike(m["text"], " AND m.replaced_by IS NULL AND m.true_until IS NULL AND m.id != ?", (memory_id,))
+        near = sorted(((v, k) for k, v in alike.items() if v >= SIM_NEAR), reverse=True)[:limit]
+        return [(self.get(k), round(v, 2)) for v, k in near]
 
     # ---- links and mutes ----
     def link(self, from_id, to_id, kind):
@@ -414,5 +439,6 @@ class Store:
                 continue
             m["score"], m["alike"] = sc * (1.5 if inside else 1.0), round(alike.get(mid, 0.0), 3)
             hits.append(m)
-        hits.sort(key=lambda m: (-m["score"], -m["id"]))
+        # What is true now comes before what was replaced.
+        hits.sort(key=lambda m: (m["replaced_by"] is not None or m["true_until"] is not None, -m["score"], -m["id"]))
         return hits[:limit]

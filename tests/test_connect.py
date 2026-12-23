@@ -88,10 +88,19 @@ class ConnectTest(unittest.TestCase):
                 badcat = await call("save_memory", text="Something", original_words="something", categories=["nope"])
                 muted = await call("mute_memory", memory_id=self.reels, task="content planning")
                 cats = await call("list_categories")
-                return names, c.instructions, found, refused, secret, saved, badcat, muted, cats
-        names, instructions, found, refused, secret, saved, badcat, muted, cats = asyncio.run(run())
-        self.assertEqual(names, ["confirm_memory", "get_memory", "link_memories", "list_categories", "mute_memory",
-                                 "save_memory", "search_memories"])
+                edited = await call("edit_memory", memory_id=self.reels, text="The shop focuses on reels, not posts")
+                detail = await call("get_memory", memory_id=self.reels)
+                same = await call("save_memory", text="Reels only", original_words="reels only", replaces=self.reels)
+                again = await call("save_memory", text="reels only", original_words="reels only")
+                return names, c.instructions, found, refused, secret, saved, badcat, muted, cats, edited, detail, same, again
+        (names, instructions, found, refused, secret, saved, badcat, muted, cats, edited, detail, same,
+         again) = asyncio.run(run())
+        self.assertEqual(names, ["confirm_memory", "edit_memory", "get_memory", "link_memories", "list_categories",
+                                 "mute_memory", "save_memory", "search_memories"])
+        self.assertTrue(edited.startswith("Edited."), edited)
+        self.assertIn("earlier wording", detail)
+        self.assertIn("shop/marketing", same)          # the replacement kept the old category
+        self.assertIn("already saved", again)
         self.assertIn("Never call save_memory without the user's yes", instructions)
         self.assertLess(len(instructions), 4096)
         self.assertIn("The shop will focus on reels", found)
@@ -102,10 +111,13 @@ class ConnectTest(unittest.TestCase):
         self.assertIn("Muted", muted)
         self.assertIn("shop/marketing (2)", cats)
         s = Store(self.db)
-        self.assertEqual(len(s.all_memories()), 2)
-        self.assertEqual([m["text"] for m in s.recall("plan the reels schedule for the shop", task="content planning")],
-                         ["Reels go out on Tuesdays and Fridays"])
-        s.db.close()
+        try:
+            self.assertEqual(len(s.all_memories()), 3)
+            found = [m["text"] for m in s.recall("plan the reels schedule for the shop", task="content planning")]
+            self.assertEqual(found[0], "Reels go out on Tuesdays and Fridays")
+            self.assertNotIn("The shop focuses on reels, not posts", found)   # replaced, so it stays out
+        finally:
+            s.db.close()
 
     def test_installer_adds_and_removes_only_its_own_entries(self):
         proj = self.dir / "proj"

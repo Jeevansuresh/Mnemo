@@ -83,6 +83,37 @@ class StoreTest(unittest.TestCase):
         self.s.unmute(m, "content planning")
         self.assertEqual(len(self.s.search("video editor")), 1)
 
+    def test_replacement_stays_in_the_old_category(self):
+        old = self.save("Posts work best", categories=["shop/marketing"])
+        new = self.save("Reels work best", replaces=old)
+        self.assertEqual(self.s.get(new)["categories"], ["shop/marketing"])
+        both = self.save("Reels and stories work best", replaces=new, categories=["shop/tech"])
+        self.assertEqual(sorted(self.s.get(both)["categories"]), ["shop/marketing", "shop/tech"])
+
+    def test_same_text_is_not_saved_twice(self):
+        old = self.save("Reels work best.")
+        with self.assertRaises(MnemoError):
+            self.save("reels  work best", replaces=old)      # a replacement that changes nothing
+        with self.assertRaises(MnemoError):
+            self.save("Reels work best")                     # a plain repeat
+        self.assertIsNone(self.s.get(old)["replaced_by"])
+        new = self.save("Stories work best", replaces=old)
+        self.save("Reels work best", replaces=new)           # going back to an old fact is a real change
+
+    def test_edit_that_changes_nothing_is_refused(self):
+        m = self.save("Reels work best")
+        with self.assertRaises(MnemoError):
+            self.s.edit(m, text="Reels work best")
+        with self.assertRaises(MnemoError):
+            self.s.edit(m, text="  ")
+        self.assertEqual(self.s.get(m)["versions"], [])
+
+    def test_search_puts_current_before_replaced(self):
+        old = self.save("Posts get the most views for the shop")
+        new = self.save("Reels beat posts", replaces=old)
+        hits = self.s.search("posts views shop", include_past=True)
+        self.assertEqual([h["id"] for h in hits], [new, old])
+
     def test_edit_keeps_the_earlier_version(self):
         m = self.save("Launch is in March")
         self.s.edit(m, text="Launch is in April")

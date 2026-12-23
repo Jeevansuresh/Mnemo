@@ -48,6 +48,15 @@ class MeaningTest(unittest.TestCase):
         self.assertEqual(plain.recall("which database is it?"), [])
         self.assertEqual(len(plain.recall("Kite Postgres")), 1)
 
+    def test_similar_spots_a_memory_that_says_the_same_thing(self):
+        kite = self.save("Project Kite uses Postgres")
+        other = self.save("Login uses email links")
+        twin = self.save("Kite runs on a sql database")
+        self.assertEqual([m["id"] for m, _ in self.s.similar(twin)], [kite])
+        self.assertEqual(self.s.similar(other), [])
+        self.save("Kite moved to another sql system", replaces=kite)
+        self.assertNotIn(kite, [m["id"] for m, _ in self.s.similar(twin)])   # replaced ones do not count
+
     def test_replaced_and_muted_memories_stay_out(self):
         old = self.save("We use the MySQL database", said_by="ai", status="guessed")
         new = self.save("We use Postgres", replaces=old)
