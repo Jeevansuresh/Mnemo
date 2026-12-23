@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mnemo</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1b; --soft: #66655f; --line: #dcdad2; --line2: #b9b6ab;
+  --accent: #0f6e56; --accent-bg: #e1f0ea; --warn: #8a5a00; --warn-bg: #fbefd2; --mute-bg: #ecebe6;
+  --danger: #a3261d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161614; --panel: #1f1f1c; --ink: #ecebe6; --soft: #a3a198; --line: #33322e; --line2: #55534c;
+    --accent: #5fc7a6; --accent-bg: #17362d; --warn: #e6bd62; --warn-bg: #3a2e12; --mute-bg: #2a2926;
+    --danger: #f08a80;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 24px;
+  border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+h1 { font-size: 18px; margin: 0; letter-spacing: 0.01em; }
+h1 span { color: var(--soft); font-weight: 400; font-size: 13px; margin-left: 8px; }
+nav { display: flex; gap: 4px; }
+button, input, textarea { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line2); border-radius: 7px; padding: 5px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, .row:focus-visible, svg g:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+button.quiet { border-color: transparent; background: none; color: var(--soft); padding: 2px 8px; font-size: 13px; }
+button.quiet:hover { color: var(--ink); border-color: var(--line2); }
+button.danger { color: var(--danger); }
+input[type=text], input[type=search], textarea { background: var(--panel); border: 1px solid var(--line2);
+  border-radius: 7px; padding: 6px 10px; }
+#q { flex: 1 1 220px; max-width: 360px; margin-left: auto; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; padding: 24px; max-width: 1280px; margin: 0 auto; }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+.group { margin-bottom: 22px; }
+.ghead { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; min-height: 30px; }
+.ghead h2 { font-size: 14px; font-weight: 600; margin: 0; }
+.ghead .n { color: var(--soft); font-size: 13px; }
+.ghead .sp { flex: 1; }
+.row { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; width: 100%; text-align: left;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 10px 14px; margin-bottom: 6px; }
+.row.sel { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.row.past .t { color: var(--soft); text-decoration: line-through; }
+.row .meta { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 45%; }
+.pill { font-size: 12px; padding: 1px 8px; border-radius: 20px; background: var(--mute-bg); color: var(--soft); white-space: nowrap; }
+.pill.ok { background: var(--accent-bg); color: var(--accent); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.empty { color: var(--soft); font-size: 14px; padding: 6px 2px; }
+.bar { display: flex; gap: 8px; margin-bottom: 20px; }
+.bar input { flex: 1; max-width: 340px; }
+#detail { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px;
+  align-self: start; position: sticky; top: 84px; max-height: calc(100vh - 108px); overflow: auto; }
+#detail h2 { font-size: 17px; margin: 0 0 10px; line-height: 1.35; }
+#detail h3 { font-size: 12px; text-transform: none; color: var(--soft); font-weight: 600; margin: 18px 0 6px; }
+dl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 12px; margin: 12px 0 0; font-size: 14px; }
+dt { color: var(--soft); } dd { margin: 0; }
+blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--line2); background: var(--bg);
+  border-radius: 0 7px 7px 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.src { color: var(--soft); font-size: 13px; margin-top: 4px; }
+.lk { display: flex; gap: 8px; align-items: baseline; font-size: 14px; margin-bottom: 4px; }
+.lk .k { color: var(--soft); flex: none; }
+.lk button { text-align: left; }
+.cats label { display: flex; gap: 8px; align-items: center; font-size: 14px; padding: 2px 0; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+textarea { width: 100%; min-height: 80px; resize: vertical; }
+svg { width: 100%; height: auto; display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+svg text { fill: var(--ink); font-size: 13px; }
+svg .lab { fill: var(--soft); font-size: 12px; }
+svg .node rect { fill: var(--panel); stroke: var(--line2); }
+svg .node { cursor: pointer; }
+svg .node.c rect { fill: var(--accent-bg); stroke: var(--accent); }
+svg .node.past rect { stroke-dasharray: 5 4; }
+svg line { stroke: var(--line2); }
+svg .labbg { fill: var(--panel); }
+svg marker path { fill: var(--line2); }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+  padding: 8px 16px; border-radius: 8px; font-size: 14px; max-width: 80vw; }
+#toast:empty { display: none; }
+.hint { color: var(--soft); font-size: 13px; margin: 8px 2px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mnemo<span id="count"></span></h1>
+  <nav id="tabs" aria-label="Views"></nav>
+  <input id="q" type="search" placeholder="Search memories" aria-label="Search memories">
+</header>
+<main>
+  <section id="view" aria-label="Memories"></section>
+  <aside id="detail" aria-label="Selected memory" aria-live="polite"></aside>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+const S = { view: "org", sel: null, q: "", hits: null, editing: false, deleting: false, renaming: null,
+            data: { categories: [], memories: [] } };
+const VIEWS = [["org", "Organised"], ["all", "All memories"], ["map", "Map"]];
+const $ = id => document.getElementById(id);
+const byId = id => S.data.memories.find(m => m.id === id);
+const day = s => (s || "").slice(0, 10);
+const NS = "http://www.w3.org/2000/svg";
+
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, "");
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) e.append(kid);
+  return e;
+}
+function sv(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+let toastTimer;
+function toast(msg) { $("toast").textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").textContent = "", 4000); }
+
+async function load() {
+  S.data = await (await fetch("/api/state")).json();
+  if (!byId(S.sel)) S.sel = S.data.memories.length ? S.data.memories[0].id : null;
+  render();
+}
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(j.error || "That did not work."); return false; }
+  await load();
+  return true;
+}
+function select(id) { S.sel = id; S.editing = false; S.deleting = false; render(); }
+const isPast = m => m.replaced_by != null || m.true_until != null;
+
+function pills(m) {
+  const out = [];
+  if (isPast(m)) out.push(h("span", { class: "pill" }, "Replaced"));
+  if (m.status === "guessed") out.push(h("span", { class: "pill warn" }, "Guess"));
+  if (m.review === "unreviewed") out.push(h("span", { class: "pill warn" }, "Unreviewed"));
+  if (m.muted_for.length) out.push(h("span", { class: "pill" }, "Muted"));
+  if (!out.length) out.push(h("span", { class: "pill ok" }, "Confirmed"));
+  return out;
+}
+function row(m, withDate) {
+  return h("button", { class: "row" + (m.id === S.sel ? " sel" : "") + (isPast(m) ? " past" : ""), onclick: () => select(m.id) },
+    h("span", { class: "t" }, m.text),
+    h("span", { class: "meta" }, pills(m), withDate ? h("span", { class: "pill" }, day(m.saved_at)) : null));
+}
+
+function viewOrganised(root) {
+  const input = h("input", { type: "text", placeholder: "New category, for example shop/marketing", "aria-label": "New category" });
+  const add = async () => { if (input.value.trim() && await post("/api/category/add", { path: input.value })) toast("Category added."); };
+  input.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+  root.append(h("div", { class: "bar" }, input, h("button", { onclick: add }, "Add category")));
+  for (const c of S.data.categories) {
+    const depth = c.path.split("/").length - 1;
+    const mems = S.data.memories.filter(m => m.categories.includes(c.path));
+    let head;
+    if (S.renaming === c.path) {
+      const box = h("input", { type: "text", value: c.path, "aria-label": "New name for " + c.path });
+      const save = async () => { const ok = await post("/api/category/rename", { old: c.path, new: box.value }); if (ok) { S.renaming = null; render(); } };
+      box.addEventListener("keydown", e => { if (e.key === "Enter") save(); if (e.key === "Escape") { S.renaming = null; render(); } });
+      head = h("div", { class: "ghead" }, box, h("button", { onclick: save }, "Save"), h("button", { class: "quiet", onclick: () => { S.renaming = null; render(); } }, "Cancel"));
+      setTimeout(() => box.focus());
+    } else if (S.deleting === "cat:" + c.path) {
+      head = h("div", { class: "ghead" }, h("h2", null, c.path), h("span", { class: "sp" }),
+        h("span", { class: "n" }, "Remove this category and the ones inside it? The memories stay."),
+        h("button", { class: "danger", onclick: async () => { S.deleting = false; await post("/api/category/delete", { path: c.path }); } }, "Remove"),
+        h("button", { class: "quiet", onclick: () => { S.deleting = false; render(); } }, "Cancel"));
+    } else {
+      head = h("div", { class: "ghead" }, h("h2", null, c.path), h("span", { class: "n" }, String(mems.length)), h("span", { class: "sp" }),
+        h("button", { class: "quiet", onclick: () => { S.renaming = c.path; render(); } }, "Rename"),
+        h("button", { class: "quiet", onclick: () => { S.deleting = "cat:" + c.path; render(); } }, "Remove"));
+    }
+    root.append(h("div", { class: "group", style: "margin-left:" + depth * 22 + "px" }, head,
+      mems.length ? mems.map(m => row(m)) : h("div", { class: "empty" }, "Nothing filed here yet.")));
+  }
+  const loose = S.data.memories.filter(m => !m.categories.length);
+  root.append(h("div", { class: "group" }, h("div", { class: "ghead" }, h("h2", null, "Not sorted"), h("span", { class: "n" }, String(loose.length))),
+    loose.length ? loose.map(m => row(m)) : h("div", { class: "empty" }, "Everything is filed.")));
+}
+
+function viewAll(root) {
+  let list = S.data.memories;
+  if (S.q.trim()) {
+    const ids = S.hits || [];
+    list = ids.map(byId).filter(Boolean);
+    root.append(h("p", { class: "hint", style: "margin:0 2px 12px" },
+      list.length + (list.length === 1 ? " memory matches" : " memories match") + " \u201c" + S.q.trim() + "\u201d. Search is by words for now, so it can miss the same idea in different words."));
+  }
+  if (!list.length) root.append(h("div", { class: "empty" }, S.q.trim() ? "Nothing matches." : "No memories yet."));
+  for (const m of list) root.append(row(m, true));
+}
+
+function viewMap(root) {
+  const m = byId(S.sel);
+  if (!m) { root.append(h("div", { class: "empty" }, "Choose a memory to see what it links to.")); return; }
+  const seen = new Map();
+  for (const l of m.links) { if (!byId(l.other)) continue; if (!seen.has(l.other)) seen.set(l.other, []); seen.get(l.other).push(l); }
+  const others = [...seen.keys()];
+  const W = 760, H = 520, cx = W / 2, cy = H / 2, bw = 190, bh = 46;
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": "Links of the selected memory" }, root);
+  const defs = sv("defs", {}, svg);
+  const mk = sv("marker", { id: "arr", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, orient: "auto-start-reverse" }, defs);
+  sv("path", { d: "M0 0 L10 5 L0 10 z" }, mk);
+  const edge = (x1, y1, x2, y2) => { const dx = x2 - x1, dy = y2 - y1, t = Math.min((bw / 2 + 4) / Math.abs(dx || 1e-9), (bh / 2 + 4) / Math.abs(dy || 1e-9)); return [dx * t, dy * t]; };
+  const short = s => s.length > 26 ? s.slice(0, 25) + "\u2026" : s;
+  const node = (mem, x, y, centre) => {
+    const g = sv("g", { class: "node" + (centre ? " c" : "") + (isPast(mem) ? " past" : ""), tabindex: 0, role: "button", "aria-label": mem.text }, svg);
+    sv("title", {}, g, mem.text);
+    sv("rect", { x: x - bw / 2, y: y - bh / 2, width: bw, height: bh, rx: 9 }, g);
+    sv("text", { x, y, "text-anchor": "middle", "dominant-baseline": "central" }, g, short(mem.text));
+    if (!centre) { g.addEventListener("click", () => select(mem.id)); g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(mem.id); } }); }
+  };
+  others.forEach((id, i) => {
+    const a = -Math.PI / 2 + (i + (others.length % 2 ? 0 : 0.5)) * 2 * Math.PI / others.length;
+    const x = cx + 275 * Math.cos(a), y = cy + 205 * Math.sin(a);
+    const [ox, oy] = edge(cx, cy, x, y);
+    for (const l of seen.get(id)) {
+      const out = l.direction === "out";
+      const a1 = [cx + ox, cy + oy], a2 = [x - ox, y - oy];
+      const [from, to] = out ? [a1, a2] : [a2, a1];
+      sv("line", { x1: from[0], y1: from[1], x2: to[0], y2: to[1], "marker-end": "url(#arr)" }, svg);
+      const len = Math.hypot(x - cx, y - cy), side = (x >= cx ? 1 : -1) * 15;  // label sits beside the line, not on it
+      const w = l.kind.length * 7 + 14;
+      const lx = (a1[0] + a2[0]) / 2 - (y - cy) / len * side * (w / 30 + 0.6), ly = (a1[1] + a2[1]) / 2 + (x - cx) / len * side;
+      sv("rect", { class: "labbg", x: lx - w / 2, y: ly - 10, width: w, height: 20, rx: 5 }, svg);
+      sv("text", { class: "lab", x: lx, y: ly, "text-anchor": "middle", "dominant-baseline": "central" }, svg, l.kind);
+    }
+    node(byId(id), x, y, false);
+  });
+  node(m, cx, cy, true);
+  root.append(h("p", { class: "hint" }, others.length
+    ? "The arrow points from a memory to the one it replaces, is because of, is part of, or relates to. Choose a box to move there."
+    : "This memory has no links yet."));
+}
+
+function detail() {
+  const root = $("detail");
+  root.replaceChildren();
+  const m = byId(S.sel);
+  if (!m) { root.append(h("div", { class: "empty" }, "Nothing selected.")); return; }
+  if (S.editing) {
+    const box = h("textarea", { "aria-label": "Memory text" }, m.text);
+    root.append(box, h("div", { class: "acts", style: "border:0;padding-top:0;margin-top:8px" },
+      h("button", { onclick: async () => { if (await post("/api/memory/edit", { id: m.id, text: box.value })) { S.editing = false; render(); } } }, "Save"),
+      h("button", { class: "quiet", onclick: () => { S.editing = false; render(); } }, "Cancel")));
+  } else root.append(h("h2", null, m.text));
+  root.append(h("div", null, pills(m)));
+  const replaced = m.replaced_by != null && byId(m.replaced_by);
+  root.append(h("dl", null,
+    h("dt", null, "Type"), h("dd", null, m.type),
+    h("dt", null, "Said by"), h("dd", null, m.said_by === "user" ? "You" : m.said_by === "ai" ? "AI (worked out, not said)" : m.said_by),
+    h("dt", null, "Saved"), h("dd", null, day(m.saved_at)),
+    h("dt", null, "True from"), h("dd", null, day(m.true_from)),
+    h("dt", null, "True until"), h("dd", null, m.true_until ? day(m.true_until) : "Still current"),
+    replaced ? [h("dt", null, "Replaced by"), h("dd", null, h("button", { class: "quiet", onclick: () => select(replaced.id) }, replaced.text))] : null,
+    m.muted_for.length ? [h("dt", null, "Muted for"), h("dd", null, m.muted_for.map(s => s || "everything").join(", "))] : null));
+  root.append(h("h3", null, "Proof"), h("blockquote", null, m.proof_text), h("div", { class: "src" }, m.proof_source + ", " + day(m.proof_date)));
+  root.append(h("h3", null, "Links"));
+  const links = m.links.filter(l => byId(l.other));
+  if (!links.length) root.append(h("div", { class: "empty" }, "None"));
+  for (const l of links) root.append(h("div", { class: "lk" },
+    h("span", { class: "k" }, l.direction === "out" ? l.kind : "\u2190 " + l.kind),
+    h("button", { class: "quiet", onclick: () => select(l.other) }, byId(l.other).text)));
+  root.append(h("h3", null, "Categories"));
+  const cats = h("div", { class: "cats" });
+  if (!S.data.categories.length) cats.append(h("div", { class: "empty" }, "No categories yet. Add one in Organised."));
+  for (const c of S.data.categories) {
+    const box = h("input", { type: "checkbox", checked: m.categories.includes(c.path) });
+    box.addEventListener("change", () => post("/api/memory/categories", { id: m.id, paths: box.checked ? [...m.categories, c.path] : m.categories.filter(p => p !== c.path) }));
+    cats.append(h("label", null, box, c.path));
+  }
+  root.append(cats);
+  if (m.versions.length) {
+    root.append(h("h3", null, "Earlier wording"));
+    for (const v of m.versions) root.append(h("div", { class: "lk" }, h("span", { class: "k" }, day(v.changed_at)), h("span", null, v.text)));
+  }
+  const acts = h("div", { class: "acts" });
+  if (S.deleting === "mem") {
+    acts.append(h("span", { class: "n", style: "flex-basis:100%;font-size:14px" }, "Delete this memory for good? The original text it came from is kept."),
+      h("button", { class: "danger", onclick: async () => { S.deleting = false; await post("/api/memory/delete", { id: m.id }); } }, "Delete"),
+      h("button", { class: "quiet", onclick: () => { S.deleting = false; render(); } }, "Cancel"));
+  } else {
+    if (!isPast(m) && (m.status === "guessed" || m.review === "unreviewed")) acts.append(h("button", { onclick: () => post("/api/memory/confirm", { id: m.id }) }, "Confirm"));
+    acts.append(h("button", { onclick: () => { S.editing = true; render(); } }, "Edit"));
+    acts.append(m.muted_for.includes("")
+      ? h("button", { onclick: () => post("/api/memory/unmute", { id: m.id, scope: "" }) }, "Unmute")
+      : h("button", { onclick: () => post("/api/memory/mute", { id: m.id, scope: "" }) }, "Don't bring this up"));
+    acts.append(h("button", { class: "danger", onclick: () => { S.deleting = "mem"; render(); } }, "Delete"));
+  }
+  root.append(acts);
+}
+
+function render() {
+  const n = S.data.memories.length;
+  $("count").textContent = n + (n === 1 ? " memory" : " memories");
+  $("tabs").replaceChildren(...VIEWS.map(([k, label]) => h("button", { "aria-pressed": String(S.view === k), onclick: () => { S.view = k; render(); } }, label)));
+  const root = $("view");
+  root.replaceChildren();
+  ({ org: viewOrganised, all: viewAll, map: viewMap })[S.view](root);
+  detail();
+}
+
+let searchTimer;
+$("q").addEventListener("input", e => {
+  S.q = e.target.value;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(async () => {
+    S.hits = S.q.trim() ? (await (await fetch("/api/search?q=" + encodeURIComponent(S.q))).json()).ids : null;
+    if (S.q.trim()) S.view = "all";
+    render();
+  }, 180);
+});
+load().catch(() => toast("Could not reach Mnemo. Is the dashboard still running?"));
+</script>
+</body>
+</html>
