@@ -9,27 +9,58 @@ A personal memory layer for AI assistants. One memory that sits outside any sing
 
 ## Status
 
-Early. The store and the dashboard work. Nothing saves memories automatically yet.
+Early, but usable with Claude Code. Search is by words only, so it can miss the same idea in different words.
 
 | Part | State |
 |---|---|
 | Store: save, replace, link, mute, edit, word search | Built and tested |
 | Dashboard: organised view, all memories, map | Built and tested |
+| Claude Code connection: MCP server, auto-recall hook, installer | Built and tested |
 | Search by meaning | Not built |
-| Sorter: turns chats into memories using AI | Not built |
-| MCP server and Claude Code hooks | Not built |
+| Bulk import of pasted text, mail, other chats | Not built |
+| Other AI apps | Not built |
 
-## Try the dashboard
+## Set up
 
-Needs Python 3.11 or later. There is nothing to install.
+Needs Python 3.11 or later.
 
 ```
-python run_dashboard.py --demo
+pip install -r requirements.txt
 ```
 
-Then open http://127.0.0.1:8765. `--demo` shows made-up memories and saves nothing.
+Only the Claude Code connection needs that package. The store and dashboard need nothing.
 
-Without `--demo` it opens your own memory file, which is `~/.mnemo/mnemo.db` unless you set `MNEMO_DB` or pass `--db`. That file is empty until the sorter and the Claude Code connection are built.
+## Connect it to Claude Code
+
+For one project folder:
+
+```
+python install.py --project path/to/your/project
+```
+
+For every project:
+
+```
+python install.py --user
+```
+
+Add `--remove` to disconnect. The installer only adds and removes its own entries.
+
+What it sets up:
+
+- **Auto-recall.** Before Claude answers, a hook looks for memories related to your prompt and hands Claude a few, or none. Claude lists the ones it used under "Memories used".
+- **Tools.** Claude can search the memory, and can save, confirm, mute and link memories.
+- **You approve saves.** Claude is told to show exactly what it would save and wait for your yes. Claude Code also asks permission before each save. Searching does not ask.
+
+Your memory lives in `~/.mnemo/mnemo.db` unless you set `MNEMO_DB` or pass `--db`.
+
+## Open the dashboard
+
+```
+python run_dashboard.py
+```
+
+Then open http://127.0.0.1:8765. Add `--demo` to see made-up memories without touching your own.
 
 The dashboard only listens on this computer, and it refuses requests that come from other websites.
 

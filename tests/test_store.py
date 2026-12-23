@@ -134,6 +134,23 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(self.s.get(m)["categories"], [])
         self.assertEqual([x["id"] for x in self.s.all_memories()], [m])
 
+    def test_recall_picks_related_memories_or_none(self):
+        reels = self.save("The shop will focus on reels, not posts", categories=["shop/marketing"])
+        self.save("Login uses email links, not passwords", categories=["shop/tech"])
+        got = self.s.recall("Plan next week's reels and posts for the shop")
+        self.assertEqual([m["id"] for m in got], [reels])
+        self.assertEqual(self.s.recall("What is the capital of France?"), [])
+        self.assertEqual(self.s.recall("Can you help me with this please"), [])
+        self.assertEqual(self.s.recall("write the shop newsletter"), [])  # one shared word is not enough
+
+    def test_recall_skips_replaced_and_muted(self):
+        old = self.save("Posts work best for the shop", said_by="ai", status="guessed")
+        new = self.save("Reels work best for the shop", replaces=old)
+        self.assertEqual([m["id"] for m in self.s.recall("what works best for the shop?")], [new])
+        self.s.mute(new, "planning")
+        self.assertEqual(self.s.recall("what works best for the shop?", task="planning"), [])
+        self.assertEqual(len(self.s.recall("what works best for the shop?")), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

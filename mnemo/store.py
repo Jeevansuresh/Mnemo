@@ -1,4 +1,6 @@
 """Mnemo's store: every memory lives in one SQLite file. No AI calls happen here."""
+import os
+import pathlib
 import re
 import sqlite3
 from datetime import datetime, timezone
@@ -47,8 +49,43 @@ SECRET = re.compile(
     r"|\b(password|passwd|passcode|api[ _-]?key|secret|token)\b\s*(is|[:=])\s*\S+", re.I)
 
 
+# Words too common to say what a prompt is about.
+STOP = set("""a about after again all also and any are because been before being but can could did does doing done
+for from get give had has have having help her here him his how into its just like make many more most much need
+not now off one only other our out over please some such than that the their them then there these they this those
+through too under use using very want was were what when where which while who why will with would you your""".split())
+
+
 class MnemoError(Exception):
     """A rule of the memory was broken, for example a guess trying to replace a confirmed fact."""
+
+
+def default_db():
+    """Where the memory file lives: MNEMO_DB if set, otherwise ~/.mnemo/mnemo.db."""
+    return os.environ.get("MNEMO_DB") or str(pathlib.Path.home() / ".mnemo" / "mnemo.db")
+
+
+def open_default():
+    path = pathlib.Path(default_db())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return Store(str(path))
+
+
+def describe(m, proof=True):
+    """One memory as a few plain lines, for showing to an AI or a person."""
+    who = "you" if m["said_by"] == "user" else "the AI (worked out, not said)" if m["said_by"] == "ai" else m["said_by"]
+    bits = [m["status"], f"said by {who}", m["saved_at"][:10]]
+    if m["categories"]:
+        bits.append(", ".join(m["categories"]))
+    if m["replaced_by"] is not None:
+        bits.append(f"REPLACED by #{m['replaced_by']}")
+    if m["review"] == "unreviewed":
+        bits.append("not reviewed yet")
+    out = f"[#{m['id']}] {m['text']} ({'; '.join(bits)})"
+    if proof:
+        words = " ".join(m["proof_text"].split())
+        out += f"\n    original words: \"{words[:300]}\""
+    return out
 
 
 def _now():
@@ -248,6 +285,43 @@ class Store:
     def all_memories(self):
         """Every memory, newest first, including replaced and muted ones."""
         return [self.get(r["id"]) for r in self.db.execute("SELECT id FROM memories ORDER BY saved_at DESC, id DESC")]
+
+    def recall(self, prompt, *, task="", category=None, limit=5):
+        """Pick a few memories worth showing for a prompt, or none.
+
+        A memory must share at least two meaningful words with the prompt (one, if the prompt is
+        very short). Replaced and muted memories are never picked. Word matching only, for now.
+        """
+        terms = []
+        for w in re.findall(r"[^\W_]+", prompt.lower()):
+            if len(w) >= 3 and w not in STOP and w not in terms:
+                terms.append(w)
+        terms = terms[:16]
+        if not terms:
+            return []
+        found = {}
+        for t in terms:
+            rows = self.db.execute(
+                "SELECT m.id, bm25(memories_fts) AS score FROM memories_fts JOIN memories m"
+                " ON m.id = memories_fts.rowid WHERE memories_fts MATCH ?"
+                " AND m.replaced_by IS NULL AND m.true_until IS NULL"
+                " AND NOT EXISTS (SELECT 1 FROM mutes x WHERE x.memory_id = m.id AND x.scope IN ('', ?))",
+                (f'"{t}"', task))
+            for r in rows:
+                n, sc = found.get(r["id"], (0, 0.0))
+                found[r["id"]] = (n + 1, sc + r["score"])
+        needed = 1 if len(terms) <= 2 else 2
+        hits = []
+        for mid, (n, sc) in found.items():
+            if n < needed:
+                continue
+            m = self.get(mid)
+            inside = category is not None and any(c == category or c.startswith(category + "/")
+                                                  for c in m["categories"])
+            m["matched"], m["score"] = n, sc * (1.5 if inside else 1.0)
+            hits.append(m)
+        hits.sort(key=lambda m: (-m["matched"], m["score"]))
+        return hits[:limit]
 
     def search(self, query, *, task="", category=None, only_category=False, include_past=False,
                include_muted=False, limit=5):

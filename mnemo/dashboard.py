@@ -5,18 +5,13 @@ Run:  python -m mnemo.dashboard          (your memory)
 """
 import argparse
 import json
-import os
 import pathlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from .store import MnemoError, Store
+from .store import MnemoError, Store, default_db
 
 PAGE = pathlib.Path(__file__).with_name("dashboard.html")
-
-
-def default_db():
-    return os.environ.get("MNEMO_DB") or str(pathlib.Path.home() / ".mnemo" / "mnemo.db")
 
 
 def demo_store():
