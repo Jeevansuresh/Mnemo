@@ -196,7 +196,7 @@ function viewAll(root) {
     const ids = S.hits || [];
     list = ids.map(byId).filter(Boolean);
     root.append(h("p", { class: "hint", style: "margin:0 2px 12px" },
-      list.length + (list.length === 1 ? " memory matches" : " memories match") + " \u201c" + S.q.trim() + "\u201d. Search is by words for now, so it can miss the same idea in different words."));
+      list.length + (list.length === 1 ? " memory matches" : " memories match") + " \u201c" + S.q.trim() + "\u201d."));
   }
   if (!list.length) root.append(h("div", { class: "empty" }, S.q.trim() ? "Nothing matches." : "No memories yet."));
   for (const m of list) root.append(row(m, true));

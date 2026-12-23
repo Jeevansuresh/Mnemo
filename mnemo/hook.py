@@ -1,7 +1,7 @@
 """Auto-recall for Claude Code. Claude Code runs this as a hook and passes the event on stdin.
 
 On each prompt it looks for related memories and hands them to Claude before it answers.
-It uses only Python's standard library, and it stays silent if anything goes wrong.
+It stays silent if anything goes wrong, and falls back to word search if search by meaning is not set up.
 """
 import json
 import os
@@ -38,7 +38,13 @@ def main():
         path = default_db()
         if not os.path.exists(path):
             return
-        text = context_for(event, Store(path))[:LIMIT]
+        store = Store(path)
+        if event.get("hook_event_name") == "UserPromptSubmit" and store.db.execute(
+                "SELECT 1 FROM memories LIMIT 1").fetchone():
+            from .embed import load
+            store.embedder = load()  # search by meaning, if it is set up; otherwise words only
+            store.reindex()  # prepares any memory saved before search by meaning was set up
+        text = context_for(event, store)[:LIMIT]
         if text:
             out = {"hookSpecificOutput": {"hookEventName": event.get("hook_event_name"), "additionalContext": text}}
             sys.stdout.buffer.write(json.dumps(out).encode("utf-8"))

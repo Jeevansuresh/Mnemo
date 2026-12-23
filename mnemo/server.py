@@ -24,6 +24,7 @@ SAVING MEMORIES
 - original_words must be the user's real words, copied, not rewritten.
 - If it changes an existing memory, pass that memory's id as replaces. The old one is kept as history. A guess cannot replace a confirmed memory.
 - Use only categories from list_categories. If none fits, leave categories empty and you may suggest a new one; only the user can add it, in the dashboard.
+- Always fill in description (one line of context: which project, why it matters) and keywords (other words someone might use for the same thing, such as "short videos" for reels). They are how the memory gets found later by a differently worded question.
 - Never save passwords, keys or tokens.
 """
 
@@ -55,7 +56,7 @@ async def search_memories(query: str, task: str = "", category: str = "", includ
     """
     hits = store().search(query, task=task, category=category or None, include_past=include_past, limit=8)
     if not hits:
-        return "No memories match. Word search only: try other words for the same idea."
+        return "No memories match."
     return "\n".join(describe(m) for m in hits)
 
 
@@ -94,8 +95,8 @@ async def save_memory(text: str, original_words: str, said_by: str = "user", sta
     text: the fact, in one plain sentence. original_words: the user's exact words it came from.
     said_by: "user", "ai", or a person's name. status: "confirmed" (the user said it) or "guessed".
     type: fact, decision, preference, event or task. categories: from list_categories only.
-    replaces: id of the memory this one supersedes. description: one line of context.
-    keywords: a few search words, including other words for the same idea.
+    replaces: id of the memory this one supersedes. description: one line of context (always give one).
+    keywords: other words for the same idea, comma separated (always give some).
     """
     def run():
         s = store()

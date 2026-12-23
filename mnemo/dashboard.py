@@ -157,7 +157,9 @@ def main(argv=None):
     else:
         path = pathlib.Path(args.db or default_db())
         path.parent.mkdir(parents=True, exist_ok=True)
-        store, where = Store(str(path), check_same_thread=False), str(path)
+        from .embed import load
+        store, where = Store(str(path), check_same_thread=False, embedder=load()), str(path)
+        store.reindex()
     server = make_server(store, args.port)
     print(f"Mnemo dashboard: http://127.0.0.1:{args.port}  ({where})", flush=True)
     try:
